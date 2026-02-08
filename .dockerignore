@@ -1,0 +1,80 @@
+# Dependencies
+node_modules/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+venv/
+env/
+ENV/
+.venv/
+.env/
+ENV/
+.ENV/
+requirements.txt.bak
+
+# Testing
+.coverage
+coverage.xml
+*.cover
+.pytest_cache/
+.hypothesis/
+
+# Distribution / packaging
+dist/
+build/
+*.egg
+*.egg-info/
+*.so
+*.tar.gz
+*.whl
+
+# Logs
+*.log
+*.log.*
+
+# Environment variables
+.env*
+!.env.example
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Git (don't ignore the .git directory itself)
+!.git/
+
+# Dapr
+.dapr/
+daprd
+daprd.exe
+
+# Docker
+.docker/
+Dockerfile*
+docker-compose*
+
+# Coverage reports
+coverage/
+*.lcov
+.nyc_output/
+
+# Temporary files
+*.tmp
+*.temp
+*.bak
+*.backup
+
+# Secrets
+secrets/
+*.key
+*.pem
+*.crt
+*.cert

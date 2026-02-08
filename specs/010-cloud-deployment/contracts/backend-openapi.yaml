@@ -1,0 +1,454 @@
+openapi: 3.0.1
+info:
+  title: Todo Backend API with Dapr Integration
+  description: API specification for the enhanced Todo application with event-driven architecture and Dapr integration
+  version: 1.0.0
+servers:
+  - url: http://localhost:8000
+    description: Local development server
+  - url: https://api.todoapp.com
+    description: Production server
+paths:
+  /api/v1/tasks:
+    get:
+      summary: Get all tasks for the authenticated user
+      description: Retrieve a list of tasks with optional filtering, sorting, and pagination
+      parameters:
+        - name: status
+          in: query
+          description: Filter tasks by status
+          schema:
+            type: string
+            enum: [pending, in-progress, completed]
+        - name: priority
+          in: query
+          description: Filter tasks by priority
+          schema:
+            type: string
+            enum: [low, medium, high, critical]
+        - name: tag
+          in: query
+          description: Filter tasks by tag
+          schema:
+            type: string
+        - name: sort
+          in: query
+          description: Sort tasks by field (e.g., createdAt, dueDate, priority)
+          schema:
+            type: string
+        - name: order
+          in: query
+          description: Sort order (asc or desc)
+          schema:
+            type: string
+            enum: [asc, desc]
+        - name: page
+          in: query
+          description: Page number for pagination
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          description: Number of items per page
+          schema:
+            type: integer
+            default: 10
+      responses:
+        '200':
+          description: Successful response with list of tasks
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tasks:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Task'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+        '401':
+          description: Unauthorized - Invalid or missing JWT token
+      security:
+        - bearerAuth: []
+    post:
+      summary: Create a new task
+      description: Create a new task with the provided details
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTaskRequest'
+      responses:
+        '201':
+          description: Task created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          description: Bad request - Invalid input data
+        '401':
+          description: Unauthorized - Invalid or missing JWT token
+      security:
+        - bearerAuth: []
+  /api/v1/tasks/{id}:
+    get:
+      summary: Get a specific task
+      description: Retrieve a single task by its ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Task ID
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Task retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '401':
+          description: Unauthorized - Invalid or missing JWT token
+        '404':
+          description: Task not found
+      security:
+        - bearerAuth: []
+    put:
+      summary: Update a task
+      description: Update an existing task with the provided details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Task ID
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateTaskRequest'
+      responses:
+        '200':
+          description: Task updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          description: Bad request - Invalid input data
+        '401':
+          description: Unauthorized - Invalid or missing JWT token
+        '404':
+          description: Task not found
+      security:
+        - bearerAuth: []
+    delete:
+      summary: Delete a task
+      description: Delete an existing task
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Task ID
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Task deleted successfully
+        '401':
+          description: Unauthorized - Invalid or missing JWT token
+        '404':
+          description: Task not found
+      security:
+        - bearerAuth: []
+  /api/v1/events:
+    get:
+      summary: Get task events
+      description: Retrieve a list of task events for audit and synchronization purposes
+      parameters:
+        - name: taskId
+          in: query
+          description: Filter events by task ID
+          schema:
+            type: string
+        - name: eventType
+          in: query
+          description: Filter events by type
+          schema:
+            type: string
+            enum: [created, updated, completed, deleted, recurring-triggered]
+        - name: page
+          in: query
+          description: Page number for pagination
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          description: Number of items per page
+          schema:
+            type: integer
+            default: 10
+      responses:
+        '200':
+          description: Successful response with list of events
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  events:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TaskEvent'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+        '401':
+          description: Unauthorized - Invalid or missing JWT token
+      security:
+        - bearerAuth: []
+  /api/v1/websocket/connection:
+    post:
+      summary: Establish WebSocket connection
+      description: Register user for real-time task updates
+      responses:
+        '200':
+          description: WebSocket connection established
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  connectionId:
+                    type: string
+                    description: Unique identifier for the WebSocket connection
+                  userId:
+                    type: string
+                    description: User ID associated with the connection
+        '401':
+          description: Unauthorized - Invalid or missing JWT token
+      security:
+        - bearerAuth: []
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Task:
+      type: object
+      required:
+        - id
+        - userId
+        - title
+        - status
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique identifier for the task
+        userId:
+          type: string
+          format: uuid
+          description: User ID of the task owner
+        title:
+          type: string
+          description: Title of the task
+          maxLength: 255
+        description:
+          type: string
+          description: Optional description of the task
+        status:
+          type: string
+          enum: [pending, in-progress, completed]
+          description: Current status of the task
+        priority:
+          type: string
+          enum: [low, medium, high, critical]
+          description: Priority level of the task
+        tags:
+          type: array
+          items:
+            type: string
+          description: Tags for categorizing the task
+          maxItems: 10
+        dueDate:
+          type: string
+          format: date-time
+          description: Optional due date for the task
+        reminderTime:
+          type: string
+          format: date-time
+          description: Time when a reminder should be sent
+        recurringPattern:
+          type: object
+          properties:
+            type:
+              type: string
+              enum: [daily, weekly, monthly, yearly]
+            interval:
+              type: integer
+            endDate:
+              type: string
+              format: date-time
+          description: Recurrence pattern for the task
+        createdAt:
+          type: string
+          format: date-time
+          description: Timestamp when the task was created
+        updatedAt:
+          type: string
+          format: date-time
+          description: Timestamp when the task was last updated
+        completedAt:
+          type: string
+          format: date-time
+          description: Timestamp when the task was completed (if applicable)
+    CreateTaskRequest:
+      type: object
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          description: Title of the task
+          maxLength: 255
+        description:
+          type: string
+          description: Optional description of the task
+        status:
+          type: string
+          enum: [pending, in-progress, completed]
+          default: pending
+        priority:
+          type: string
+          enum: [low, medium, high, critical]
+          default: medium
+        tags:
+          type: array
+          items:
+            type: string
+          description: Tags for categorizing the task
+          maxItems: 10
+        dueDate:
+          type: string
+          format: date-time
+          description: Optional due date for the task
+        reminderTime:
+          type: string
+          format: date-time
+          description: Time when a reminder should be sent
+        recurringPattern:
+          type: object
+          properties:
+            type:
+              type: string
+              enum: [daily, weekly, monthly, yearly]
+            interval:
+              type: integer
+            endDate:
+              type: string
+              format: date-time
+    UpdateTaskRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          description: Updated title of the task
+          maxLength: 255
+        description:
+          type: string
+          description: Updated description of the task
+        status:
+          type: string
+          enum: [pending, in-progress, completed]
+        priority:
+          type: string
+          enum: [low, medium, high, critical]
+        tags:
+          type: array
+          items:
+            type: string
+          description: Updated tags for categorizing the task
+          maxItems: 10
+        dueDate:
+          type: string
+          format: date-time
+          description: Updated due date for the task
+        reminderTime:
+          type: string
+          format: date-time
+          description: Updated time when a reminder should be sent
+        recurringPattern:
+          type: object
+          properties:
+            type:
+              type: string
+              enum: [daily, weekly, monthly, yearly]
+            interval:
+              type: integer
+            endDate:
+              type: string
+              format: date-time
+    TaskEvent:
+      type: object
+      required:
+        - id
+        - taskId
+        - eventType
+        - timestamp
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique identifier for the event
+        taskId:
+          type: string
+          format: uuid
+          description: Task ID the event relates to
+        eventType:
+          type: string
+          enum: [created, updated, completed, deleted, recurring-triggered]
+          description: Type of event that occurred
+        eventData:
+          type: object
+          description: Detailed data about the event
+        userId:
+          type: string
+          format: uuid
+          description: User ID who triggered the event
+        timestamp:
+          type: string
+          format: date-time
+          description: When the event occurred
+    Pagination:
+      type: object
+      required:
+        - page
+        - limit
+        - total
+        - totalPages
+      properties:
+        page:
+          type: integer
+          description: Current page number
+        limit:
+          type: integer
+          description: Number of items per page
+        total:
+          type: integer
+          description: Total number of items
+        totalPages:
+          type: integer
+          description: Total number of pages
